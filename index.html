@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>ROYAL CASINO | Admin Control Suite - Live System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            background: #0a0c16; 
+            font-family: 'Inter', sans-serif; 
+            color: #F0F3FA; 
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+        /* LIVE BACKGROUND – MINI BALL LIGHTING */
+        .live-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+            background: radial-gradient(circle at 30% 40%, #0d1428, #06080f);
+        }
+        .mini-ball {
+            position: absolute;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, rgba(255,215,0,0.7), rgba(212,175,55,0.2));
+            box-shadow: 0 0 40px #d4af37, 0 0 80px #b8860b;
+            animation: floatBall 8s infinite alternate ease-in-out;
+            opacity: 0.6;
+            width: 12px;
+            height: 12px;
+        }
+        .mini-ball:nth-child(1) { left: 10%; top: 20%; width: 20px; height: 20px; animation-duration: 12s; background: radial-gradient(circle at 30% 30%, rgba(255,200,100,0.9), #d4af37); }
+        .mini-ball:nth-child(2) { left: 80%; top: 70%; width: 30px; height: 30px; animation-duration: 14s; background: radial-gradient(circle at 30% 30%, rgba(255,180,80,0.8), #b8860b); }
+        .mini-ball:nth-child(3) { left: 50%; top: 80%; width: 18px; height: 18px; animation-duration: 10s; background: radial-gradient(circle at 30% 30%, rgba(255,220,120,0.9), #d4af37); }
+        .mini-ball:nth-child(4) { left: 20%; top: 60%; width: 25px; height: 25px; animation-duration: 16s; background: radial-gradient(circle at 30% 30%, rgba(255,200,80,0.8), #c9a032); }
+        .mini-ball:nth-child(5) { left: 70%; top: 30%; width: 15px; height: 15px; animation-duration: 9s; background: radial-gradient(circle at 30% 30%, rgba(255,210,130,0.9), #d4af37); }
+        .mini-ball:nth-child(6) { left: 40%; top: 40%; width: 22px; height: 22px; animation-duration: 13s; background: radial-gradient(circle at 30% 30%, rgba(255,190,70,0.7), #b8860b); }
+        .mini-ball:nth-child(7) { left: 90%; top: 10%; width: 16px; height: 16px; animation-duration: 11s; background: radial-gradient(circle at 30% 30%, rgba(255,220,140,0.8), #d4af37); }
+        .mini-ball:nth-child(8) { left: 5%; top: 85%; width: 28px; height: 28px; animation-duration: 15s; background: radial-gradient(circle at 30% 30%, rgba(255,170,60,0.8), #b8860b); }
+        @keyframes floatBall {
+            0% { transform: translate(0, 0) scale(0.8); opacity: 0.3; }
+            100% { transform: translate(50px, -30px) scale(1.3); opacity: 0.9; }
+        }
+        .admin-wrapper { 
+            position: relative; 
+            z-index: 10; 
+            max-width: 1600px; 
+            margin: 0 auto; 
+            padding: 24px; 
+        }
+        .admin-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px; margin-bottom: 32px; padding-bottom: 20px; border-bottom: 2px solid rgba(212,175,55,0.5); }
+        .admin-logo { font-size: 28px; font-weight: 900; background: linear-gradient(135deg, #FFE9A7, #D4AF37); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .admin-badge { background: #C62828; padding: 6px 18px; border-radius: 40px; font-weight: 800; font-size: 12px; color: white; }
+        .logout-admin { background: #1e243b; border: none; padding: 10px 24px; border-radius: 40px; color: #FFD966; font-weight: 700; cursor: pointer; transition: all 0.3s; }
+        .logout-admin:hover { background: #D4AF37; color: #0a0c16; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin-bottom: 32px; }
+        .stat-card { background: linear-gradient(145deg, #121728, #0d111f); border-radius: 28px; padding: 20px; border: 1px solid rgba(212,175,55,0.3); backdrop-filter: blur(4px); }
+        .stat-title { font-size: 14px; color: #9aa4c2; margin-bottom: 12px; }
+        .stat-value { font-size: 32px; font-weight: 800; color: #FFDF8C; }
+        .admin-tabs { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 28px; border-bottom: 1px solid #2a2f48; padding-bottom: 12px; }
+        .admin-tab { background: none; border: none; padding: 10px 24px; border-radius: 40px; font-weight: 700; color: #9aa4c2; cursor: pointer; transition: all 0.3s; }
+        .admin-tab:hover, .admin-tab.active-admin-tab { background: linear-gradient(95deg, #D4AF37, #F5BC2C); color: #0a0c16; }
+        .panel { display: none; animation: fadeIn 0.3s ease; }
+        .panel.active-panel { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .glass-card { background: rgba(16, 20, 32, 0.8); backdrop-filter: blur(8px); border-radius: 32px; padding: 24px; border: 1px solid rgba(212,175,55,0.4); margin-bottom: 28px; }
+        .section-title { font-size: 20px; font-weight: 800; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; color: #FFD966; border-left: 4px solid #D4AF37; padding-left: 16px; }
+        .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .data-table th, .data-table td { padding: 12px 8px; text-align: left; border-bottom: 1px solid #2a2f48; }
+        .data-table th { color: #D4AF37; font-weight: 700; }
+        .data-table tr:hover { background: rgba(212,175,55,0.08); }
+        .status-badge { display: inline-block; padding: 4px 12px; border-radius: 50px; font-size: 11px; font-weight: 800; }
+        .status-pending { background: #FF9800; color: #0a0c16; }
+        .status-approved { background: #2E7D32; color: white; }
+        .status-rejected { background: #C62828; color: white; }
+        .status-active { background: #2E7D32; color: white; }
+        .status-banned { background: #C62828; color: white; }
+        .btn-sm { background: #1e243b; border: none; padding: 6px 14px; border-radius: 30px; font-weight: 600; cursor: pointer; transition: all 0.2s; margin: 0 4px; color: white; }
+        .btn-sm.approve { background: #2E7D32; }
+        .btn-sm.approve:hover { background: #1B5E20; }
+        .btn-sm.reject { background: #C62828; }
+        .btn-sm.ban { background: #C62828; }
+        .btn-sm.unban { background: #2E7D32; }
+        .btn-sm.edit { background: #FF9800; color: #0a0c16; }
+        .luck-percent-panel { background: #0c1020; border-radius: 32px; padding: 24px; margin-top: 16px; }
+        .luck-slider-group { margin: 20px 0; }
+        .luck-slider-group label { display: block; margin-bottom: 12px; font-weight: 700; color: #FFD966; }
+        input[type="range"] { width: 100%; height: 6px; border-radius: 5px; background: #2a2f48; -webkit-appearance: none; }
+        input[type="range"]:focus { outline: none; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #D4AF37; cursor: pointer; box-shadow: 0 0 8px #FFD966; }
+        .luck-value { font-size: 24px; font-weight: 800; color: #FFD966; font-family: monospace; margin-top: 8px; }
+        .luck-stats { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 20px; }
+        .luck-card { flex: 1; background: #121728; border-radius: 24px; padding: 16px; text-align: center; border: 1px solid rgba(212,175,55,0.3); }
+        .reset-luck { margin-top: 20px; background: #FF9800; border: none; padding: 12px 24px; border-radius: 40px; font-weight: 800; cursor: pointer; color: #0a0c16; }
+        .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #2E7D32; color: white; padding: 12px 28px; border-radius: 50px; z-index: 9999; animation: slideUp 0.3s ease; font-weight: 700; }
+        .toast.error { background: #C62828; }
+        @keyframes slideUp { from { transform: translateX(-50%) translateY(100px); opacity: 0; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 2000; justify-content: center; align-items: center; }
+        .modal.active { display: flex; }
+        .modal-content { background: linear-gradient(145deg, #12172a, #0d111f); border-radius: 32px; max-width: 450px; width: 90%; padding: 28px; border: 1px solid #FFD966; }
+        .modal-content input { width: 100%; padding: 14px; margin: 12px 0; border-radius: 60px; border: 1px solid #FFD966; background: #0a0e1a; color: white; }
+        .modal-content button { background: linear-gradient(95deg, #D4AF37, #F5BC2C); border: none; padding: 12px; border-radius: 60px; font-weight: 800; width: 100%; cursor: pointer; margin-top: 12px; color: #0a0c16; }
+        .close-modal { text-align: right; cursor: pointer; font-size: 28px; color: #aaa; margin-bottom: 10px; }
+        .auth-input { width: 100%; padding: 14px; margin: 8px 0; border-radius: 60px; border: 1px solid #FFD966; background: #0a0e1a; color: white; outline: none; }
+        @media (max-width: 768px) { .admin-wrapper { padding: 16px; } .data-table th, .data-table td { font-size: 11px; } }
+        .reward-input-group { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+        .reward-input-group input { flex: 1; min-width: 120px; padding: 8px 12px; border-radius: 40px; border: 1px solid #D4AF37; background: #0a0e1a; color: white; }
+    </style>
+</head>
+<body>
+<!-- LIVE BACKGROUND MINI BALL LIGHTING -->
+<div class="live-bg">
+    <div class="mini-ball"></div><div class="mini-ball"></div><div class="mini-ball"></div>
+    <div class="mini-ball"></div><div class="mini-ball"></div><div class="mini-ball"></div>
+    <div class="mini-ball"></div><div class="mini-ball"></div>
+</div>
+
+<div class="admin-wrapper">
+    <div class="admin-header">
+        <div><div class="admin-logo">👑 ROYAL ADMIN <span class="admin-badge">LIVE CONTROL</span></div><div style="font-size:12px;">Deposit/Withdraw | Ban/Unban | % Luck System | Edit Balance | Reward</div></div>
+        <button class="logout-admin" onclick="handleAdminLogout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+    </div>
+    
+    <div class="stats-grid">
+        <div class="stat-card"><div class="stat-title">Total Users</div><div class="stat-value" id="statTotalUsers">0</div></div>
+        <div class="stat-card"><div class="stat-title">Pending Deposits</div><div class="stat-value" id="statPendingDeposits">0</div></div>
+        <div class="stat-card"><div class="stat-title">Pending Withdrawals</div><div class="stat-value" id="statPendingWithdrawals">0</div></div>
+        <div class="stat-card"><div class="stat-title">Banned Accounts</div><div class="stat-value" id="statBannedUsers">0</div></div>
+    </div>
+    
+    <div class="admin-tabs">
+        <button class="admin-tab active-admin-tab" data-admin-panel="users">👥 Users & Password</button>
+        <button class="admin-tab" data-admin-panel="deposits">💰 Deposit Approvals</button>
+        <button class="admin-tab" data-admin-panel="withdraws">💸 Withdraw Approvals</button>
+        <button class="admin-tab" data-admin-panel="luck">🎲 % Game Luck System</button>
+        <button class="admin-tab" data-admin-panel="customize">🎨 UI Customize</button>
+    </div>
+    
+    <!-- USERS PANEL -->
+    <div id="usersPanel" class="panel active-panel">
+        <div class="glass-card">
+            <div class="section-title"><i class="fas fa-users-cog"></i> User Management | Change Password | Ban/Unban | Edit Balance | Reward</div>
+            <div style="overflow-x: auto;">
+                <table class="data-table" id="usersTable">
+                    <thead><tr><th>ID</th><th>Username</th><th>Balance</th><th>UID</th><th>Status</th><th>Change Pass</th><th>Ban/Unban</th><th>Edit Balance</th><th>Send Reward</th></tr></thead>
+                    <tbody id="usersTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <!-- DEPOSITS PANEL -->
+    <div id="depositsPanel" class="panel">
+        <div class="glass-card"><div class="section-title"><i class="fas fa-arrow-down"></i> Deposit Requests</div>
+            <table class="data-table" id="depositsTable"><thead><tr><th>ID</th><th>Username</th><th>Amount</th><th>Trx ID</th><th>Time</th><th>Status</th><th>Action</th></tr></thead><tbody id="depositsTableBody"></tbody></table>
+        </div>
+    </div>
+    
+    <!-- WITHDRAW PANEL -->
+    <div id="withdrawsPanel" class="panel">
+        <div class="glass-card"><div class="section-title"><i class="fas fa-arrow-up"></i> Withdrawal Requests</div>
+            <table class="data-table" id="withdrawsTable"><thead><tr><th>ID</th><th>Username</th><th>Amount</th><th>Account</th><th>Time</th><th>Status</th><th>Action</th></tr></thead><tbody id="withdrawsTableBody"></tbody></table>
+        </div>
+    </div>
+    
+    <!-- PERCENTAGE GAME LUCK SYSTEM -->
+    <div id="luckPanel" class="panel">
+        <div class="glass-card">
+            <div class="section-title"><i class="fas fa-percent"></i> Game Outcome Probability Control (Live % System)</div>
+            <div class="luck-percent-panel">
+                <div class="luck-slider-group">
+                    <label>🟢 GREEN Win Probability: <span id="greenProbVal">33</span>%</label>
+                    <input type="range" id="greenProbSlider" min="0" max="100" value="33" step="1">
+                </div>
+                <div class="luck-slider-group">
+                    <label>🟣 VIOLET Win Probability: <span id="violetProbVal">34</span>%</label>
+                    <input type="range" id="violetProbSlider" min="0" max="100" value="34" step="1">
+                </div>
+                <div class="luck-slider-group">
+                    <label>🔴 RED Win Probability: <span id="redProbVal">33</span>%</label>
+                    <input type="range" id="redProbSlider" min="0" max="100" value="33" step="1">
+                </div>
+                <div class="luck-stats">
+                    <div class="luck-card">🎯 Total % <span id="totalPercent">100</span>%</div>
+                    <div class="luck-card">🎲 Big (5-9) Chance: <span id="bigChance">50</span>%</div>
+                    <div class="luck-card">🎲 Small (0-4) Chance: <span id="smallChance">50</span>%</div>
+                </div>
+                <button class="reset-luck" id="resetLuckBtn">⟳ Reset to Default (33/34/33)</button>
+                <div class="code-block" style="margin-top:16px; background:#00000044; padding:12px; border-radius:20px;">
+                    ✅ <strong>Live System:</strong> The game engine reads these probabilities in real-time. Each round outcome is generated based on these weighted percentages.
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- UI CUSTOMIZE PANEL -->
+    <div id="customizePanel" class="panel">
+        <div class="glass-card">
+            <div class="section-title"><i class="fas fa-palette"></i> Frontend Customizer (Live)</div>
+            <div style="display: grid; gap: 20px;">
+                <div><label>🏷️ Logo Text</label><input type="text" id="logoTextInput" class="auth-input" style="width:100%;"><button class="btn-sm approve" style="margin-top:8px;" onclick="updateLogoText()">Update Logo</button></div>
+                <div><label>🎁 Promo Button Text</label><input type="text" id="promoTextInput" class="auth-input" style="width:100%;"><button class="btn-sm approve" style="margin-top:8px;" onclick="updatePromoText()">Update Promo</button></div>
+                <div><label>📱 Telegram Support Username</label><input type="text" id="telegramUserInput" class="auth-input" style="width:100%;"><button class="btn-sm approve" style="margin-top:8px;" onclick="updateTelegramSupport()">Set Telegram</button></div>
+                <div><label>⏱️ Default Game Timer (seconds)</label><select id="defaultTimerSelect" style="background:#0a0e1a; border:1px solid #D4AF37; border-radius:40px; padding:10px; color:#fff;"><option value="5">5s</option><option value="30">30s</option><option value="60" selected>60s</option><option value="120">120s</option></select><button class="btn-sm approve" style="margin-left:10px;" onclick="updateDefaultTimer()">Apply Timer</button></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Password Change Modal -->
+<div id="passwordModal" class="modal">
+    <div class="modal-content">
+        <div class="close-modal" onclick="closePasswordModal()">&times;</div>
+        <h3 style="color:#FFD966;">Change User Password</h3>
+        <input type="text" id="modalUsername" readonly>
+        <input type="password" id="newPassword" placeholder="New Password">
+        <button id="confirmPasswordBtn">Update Password</button>
+    </div>
+</div>
+
+<!-- Edit Balance Modal -->
+<div id="balanceModal" class="modal">
+    <div class="modal-content">
+        <div class="close-modal" onclick="closeBalanceModal()">&times;</div>
+        <h3 style="color:#FFD966;">Edit Balance</h3>
+        <input type="text" id="balanceUser" readonly>
+        <input type="number" id="newBalance" placeholder="New Balance" step="0.01">
+        <button id="confirmBalanceBtn">Set Balance</button>
+    </div>
+</div>
+
+<!-- Reward Modal -->
+<div id="rewardModal" class="modal">
+    <div class="modal-content">
+        <div class="close-modal" onclick="closeRewardModal()">&times;</div>
+        <h3 style="color:#FFD966;">Send Reward</h3>
+        <input type="text" id="rewardUser" readonly>
+        <input type="number" id="rewardAmount" placeholder="Reward Amount" step="0.01">
+        <button id="confirmRewardBtn">Send Reward</button>
+    </div>
+</div>
+
+<script>
+    // -------------------- FIREBASE CONFIG --------------------
+    const firebaseConfig = {
+        apiKey: "AIzaSyAgqZWd5IWZh8asfG9xtV8hzQTleb95zOU",
+        authDomain: "casinobase.firebaseapp.com",
+        databaseURL: "https://casinobase-default-rtdb.firebaseio.com",
+        projectId: "casinobase",
+        storageBucket: "casinobase.firebasestorage.app",
+        messagingSenderId: "82301334895",
+        appId: "1:82301334895:android:72c0c9a280f0a67e03e49a"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // -------------------- STORAGE KEYS --------------------
+    const USERS_PATH = 'users';
+    const DEPOSITS_PATH = 'deposits';
+    const WITHDRAWS_PATH = 'withdraws';
+    const LUCK_PROBS_PATH = 'luckProbabilities';
+    const UI_CONFIG_PATH = 'uiConfig';
+
+    // -------------------- HELPERS --------------------
+    function showToast(msg, isSuccess = true) {
+        const d = document.createElement('div');
+        d.className = `toast ${!isSuccess ? 'error' : ''}`;
+        d.innerText = msg;
+        document.body.appendChild(d);
+        setTimeout(() => d.remove(), 3000);
+    }
+
+    // -------------------- FIREBASE CRUD --------------------
+    function getUsers() { return new Promise(resolve => { db.ref(USERS_PATH).once('value', snap => { const data = snap.val(); resolve(data ? Object.values(data) : []); }); }); }
+    function saveUsers(users) { return db.ref(USERS_PATH).set(users.reduce((acc, u) => { acc[u.id] = u; return acc; }, {})); }
+    function getDeposits() { return new Promise(resolve => { db.ref(DEPOSITS_PATH).once('value', snap => { const data = snap.val(); resolve(data ? Object.values(data) : []); }); }); }
+    function saveDeposits(deps) { return db.ref(DEPOSITS_PATH).set(deps.reduce((acc, d) => { acc[d.id] = d; return acc; }, {})); }
+    function getWithdraws() { return new Promise(resolve => { db.ref(WITHDRAWS_PATH).once('value', snap => { const data = snap.val(); resolve(data ? Object.values(data) : []); }); }); }
+    function saveWithdraws(wds) { return db.ref(WITHDRAWS_PATH).set(wds.reduce((acc, w) => { acc[w.id] = w; return acc; }, {})); }
+    function getLuckProbs() { return new Promise(resolve => { db.ref(LUCK_PROBS_PATH).once('value', snap => { const data = snap.val(); resolve(data || { green: 33, violet: 34, red: 33, bigPercent: 50, smallPercent: 50 }); }); }); }
+    function saveLuckProbs(probs) { return db.ref(LUCK_PROBS_PATH).set(probs); }
+    function getUIConfig() { return new Promise(resolve => { db.ref(UI_CONFIG_PATH).once('value', snap => { const data = snap.val(); resolve(data || {}); }); }); }
+    function saveUIConfig(config) { return db.ref(UI_CONFIG_PATH).set(config); }
+
+    // -------------------- STATE --------------------
+    let luckProbs = { green: 33, violet: 34, red: 33, bigPercent: 50, smallPercent: 50 };
+    let currentPasswordTarget = null;
+    let currentBalanceTarget = null;
+    let currentRewardTarget = null;
+
+    // -------------------- UI RENDER FUNCTIONS --------------------
+    async function renderUsers() {
+        const users = await getUsers();
+        const tbody = document.getElementById('usersTableBody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        users.forEach(user => {
+            if (user.username === 'admin') return;
+            const row = tbody.insertRow();
+            row.insertCell(0).innerText = user.id || '-';
+            row.insertCell(1).innerText = user.username;
+            row.insertCell(2).innerText = (user.balance || 0).toFixed(2);
+            row.insertCell(3).innerText = user.uid || 'N/A';
+            row.insertCell(4).innerHTML = `<span class="status-badge ${user.status === 'banned' ? 'status-banned' : 'status-active'}">${user.status || 'active'}</span>`;
+            const passCell = row.insertCell(5);
+            const passBtn = document.createElement('button');
+            passBtn.innerText = 'Change Pass';
+            passBtn.className = 'btn-sm edit';
+            passBtn.onclick = () => openPasswordModal(user.username);
+            passCell.appendChild(passBtn);
+            const actionCell = row.insertCell(6);
+            if (user.status === 'banned') {
+                const unbanBtn = document.createElement('button'); unbanBtn.innerText = 'UNBAN'; unbanBtn.className = 'btn-sm unban';
+                unbanBtn.onclick = () => toggleBanUser(user.username, false);
+                actionCell.appendChild(unbanBtn);
+            } else {
+                const banBtn = document.createElement('button'); banBtn.innerText = 'BAN'; banBtn.className = 'btn-sm ban';
+                banBtn.onclick = () => toggleBanUser(user.username, true);
+                actionCell.appendChild(banBtn);
+            }
+            // Edit Balance
+            const balCell = row.insertCell(7);
+            const balBtn = document.createElement('button'); balBtn.innerText = 'Edit Balance'; balBtn.className = 'btn-sm edit';
+            balBtn.onclick = () => openBalanceModal(user.username);
+            balCell.appendChild(balBtn);
+            // Send Reward
+            const rewCell = row.insertCell(8);
+            const rewBtn = document.createElement('button'); rewBtn.innerText = 'Send Reward'; rewBtn.className = 'btn-sm approve';
+            rewBtn.onclick = () => openRewardModal(user.username);
+            rewCell.appendChild(rewBtn);
+        });
+        updateStats();
+    }
+
+    async function renderDeposits() {
+        const deposits = await getDeposits();
+        const tbody = document.getElementById('depositsTableBody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        deposits.forEach(dep => {
+            const row = tbody.insertRow();
+            row.insertCell(0).innerText = dep.id;
+            row.insertCell(1).innerText = dep.username;
+            row.insertCell(2).innerText = dep.amount.toFixed(2);
+            row.insertCell(3).innerText = dep.trxId || '-';
+            row.insertCell(4).innerText = dep.time || '-';
+            row.insertCell(5).innerHTML = `<span class="status-badge ${dep.status === 'approved' ? 'status-approved' : (dep.status === 'rejected' ? 'status-rejected' : 'status-pending')}">${dep.status}</span>`;
+            const actionCell = row.insertCell(6);
+            if (dep.status === 'pending') {
+                const appBtn = document.createElement('button'); appBtn.innerText = 'Approve'; appBtn.className = 'btn-sm approve';
+                appBtn.onclick = () => processDeposit(dep.id, 'approved');
+                const rejBtn = document.createElement('button'); rejBtn.innerText = 'Reject'; rejBtn.className = 'btn-sm reject';
+                rejBtn.onclick = () => processDeposit(dep.id, 'rejected');
+                actionCell.appendChild(appBtn); actionCell.appendChild(rejBtn);
+            } else { actionCell.innerText = dep.status.toUpperCase(); }
+        });
+        updateStats();
+    }
+
+    async function renderWithdraws() {
+        const withdraws = await getWithdraws();
+        const tbody = document.getElementById('withdrawsTableBody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        withdraws.forEach(wd => {
+            const row = tbody.insertRow();
+            row.insertCell(0).innerText = wd.id;
+            row.insertCell(1).innerText = wd.username;
+            row.insertCell(2).innerText = wd.amount.toFixed(2);
+            row.insertCell(3).innerText = wd.account || '-';
+            row.insertCell(4).innerText = wd.time || '-';
+            row.insertCell(5).innerHTML = `<span class="status-badge ${wd.status === 'approved' ? 'status-approved' : (wd.status === 'rejected' ? 'status-rejected' : 'status-pending')}">${wd.status}</span>`;
+            const actionCell = row.insertCell(6);
+            if (wd.status === 'pending') {
+                const appBtn = document.createElement('button'); appBtn.innerText = 'Approve'; appBtn.className = 'btn-sm approve';
+                appBtn.onclick = () => processWithdraw(wd.id, 'approved');
+                const rejBtn = document.createElement('button'); rejBtn.innerText = 'Reject'; rejBtn.className = 'btn-sm reject';
+                rejBtn.onclick = () => processWithdraw(wd.id, 'rejected');
+                actionCell.appendChild(appBtn); actionCell.appendChild(rejBtn);
+            } else { actionCell.innerText = wd.status.toUpperCase(); }
+        });
+        updateStats();
+    }
+
+    async function updateStats() {
+        const users = await getUsers();
+        const deposits = await getDeposits();
+        const withdraws = await getWithdraws();
+        document.getElementById('statTotalUsers').innerText = users.length;
+        document.getElementById('statPendingDeposits').innerText = deposits.filter(d => d.status === 'pending').length;
+        document.getElementById('statPendingWithdrawals').innerText = withdraws.filter(w => w.status === 'pending').length;
+        document.getElementById('statBannedUsers').innerText = users.filter(u => u.status === 'banned').length;
+    }
+
+    // -------------------- ACTIONS --------------------
+    async function toggleBanUser(username, setBanned) {
+        let users = await getUsers();
+        const idx = users.findIndex(u => u.username === username);
+        if (idx !== -1) {
+            users[idx].status = setBanned ? 'banned' : 'active';
+            await saveUsers(users);
+            renderUsers();
+            showToast(`${username} ${setBanned ? 'BANNED' : 'UNBANNED'}`, true);
+        }
+    }
+
+    async function processDeposit(depId, newStatus) {
+        let deposits = await getDeposits();
+        const idx = deposits.findIndex(d => d.id == depId);
+        if (idx === -1) return;
+        const dep = deposits[idx];
+        if (newStatus === 'approved') {
+            let users = await getUsers();
+            const uIdx = users.findIndex(u => u.username === dep.username);
+            if (uIdx !== -1) { users[uIdx].balance = (users[uIdx].balance || 0) + dep.amount; await saveUsers(users); showToast(`Deposit +${dep.amount} BDT for ${dep.username}`, true); }
+        } else { showToast(`Deposit #${depId} rejected`, false); }
+        deposits[idx].status = newStatus;
+        await saveDeposits(deposits);
+        renderDeposits();
+    }
+
+    async function processWithdraw(wdId, newStatus) {
+        let withdraws = await getWithdraws();
+        const idx = withdraws.findIndex(w => w.id == wdId);
+        if (idx === -1) return;
+        const wd = withdraws[idx];
+        if (newStatus === 'approved') {
+            let users = await getUsers();
+            const uIdx = users.findIndex(u => u.username === wd.username);
+            if (uIdx !== -1 && (users[uIdx].balance || 0) >= wd.amount) {
+                users[uIdx].balance = (users[uIdx].balance || 0) - wd.amount;
+                await saveUsers(users);
+                showToast(`Withdrawal -${wd.amount} BDT approved`, true);
+            } else { showToast(`Insufficient balance for ${wd.username}`, false); withdraws[idx].status = 'rejected'; await saveWithdraws(withdraws); renderWithdraws(); return; }
+        }
+        withdraws[idx].status = newStatus;
+        await saveWithdraws(withdraws);
+        renderWithdraws();
+    }
+
+    // -------------------- PASSWORD MODAL --------------------
+    function openPasswordModal(username) {
+        currentPasswordTarget = username;
+        document.getElementById('modalUsername').value = username;
+        document.getElementById('newPassword').value = '';
+        document.getElementById('passwordModal').classList.add('active');
+    }
+    function closePasswordModal() { document.getElementById('passwordModal').classList.remove('active'); currentPasswordTarget = null; }
+    async function changeUserPassword() {
+        const newPass = document.getElementById('newPassword').value.trim();
+        if (!newPass) { showToast("Enter new password", false); return; }
+        let users = await getUsers();
+        const idx = users.findIndex(u => u.username === currentPasswordTarget);
+        if (idx !== -1) {
+            users[idx].password = newPass;
+            await saveUsers(users);
+            showToast(`Password changed for ${currentPasswordTarget}`, true);
+            closePasswordModal();
+            renderUsers();
+        } else { showToast("User not found", false); }
+    }
+    document.getElementById('confirmPasswordBtn').addEventListener('click', changeUserPassword);
+
+    // -------------------- EDIT BALANCE MODAL --------------------
+    function openBalanceModal(username) {
+        currentBalanceTarget = username;
+        document.getElementById('balanceUser').value = username;
+        document.getElementById('newBalance').value = '';
+        document.getElementById('balanceModal').classList.add('active');
+    }
+    function closeBalanceModal() { document.getElementById('balanceModal').classList.remove('active'); currentBalanceTarget = null; }
+    async function setBalance() {
+        const newBal = parseFloat(document.getElementById('newBalance').value);
+        if (isNaN(newBal) || newBal < 0) { showToast("Enter valid balance", false); return; }
+        let users = await getUsers();
+        const idx = users.findIndex(u => u.username === currentBalanceTarget);
+        if (idx !== -1) {
+            users[idx].balance = newBal;
+            await saveUsers(users);
+            showToast(`Balance set to ${newBal} for ${currentBalanceTarget}`, true);
+            closeBalanceModal();
+            renderUsers();
+        } else { showToast("User not found", false); }
+    }
+    document.getElementById('confirmBalanceBtn').addEventListener('click', setBalance);
+
+    // -------------------- REWARD MODAL --------------------
+    function openRewardModal(username) {
+        currentRewardTarget = username;
+        document.getElementById('rewardUser').value = username;
+        document.getElementById('rewardAmount').value = '';
+        document.getElementById('rewardModal').classList.add('active');
+    }
+    function closeRewardModal() { document.getElementById('rewardModal').classList.remove('active'); currentRewardTarget = null; }
+    async function sendReward() {
+        const amount = parseFloat(document.getElementById('rewardAmount').value);
+        if (isNaN(amount) || amount <= 0) { showToast("Enter valid reward amount", false); return; }
+        let users = await getUsers();
+        const idx = users.findIndex(u => u.username === currentRewardTarget);
+        if (idx !== -1) {
+            users[idx].balance = (users[idx].balance || 0) + amount;
+            await saveUsers(users);
+            showToast(`Reward +${amount} sent to ${currentRewardTarget}`, true);
+            closeRewardModal();
+            renderUsers();
+        } else { showToast("User not found", false); }
+    }
+    document.getElementById('confirmRewardBtn').addEventListener('click', sendReward);
+
+    // -------------------- LUCK SYSTEM --------------------
+    async function loadLuckProbs() {
+        const probs = await getLuckProbs();
+        luckProbs = { ...luckProbs, ...probs };
+        updateLuckSliders();
+    }
+    function updateLuckSliders() {
+        document.getElementById('greenProbSlider').value = luckProbs.green;
+        document.getElementById('violetProbSlider').value = luckProbs.violet;
+        document.getElementById('redProbSlider').value = luckProbs.red;
+        document.getElementById('greenProbVal').innerText = luckProbs.green;
+        document.getElementById('violetProbVal').innerText = luckProbs.violet;
+        document.getElementById('redProbVal').innerText = luckProbs.red;
+        const total = luckProbs.green + luckProbs.violet + luckProbs.red;
+        document.getElementById('totalPercent').innerText = total;
+        document.getElementById('bigChance').innerText = luckProbs.bigPercent;
+        document.getElementById('smallChance').innerText = luckProbs.smallPercent;
+        if (total !== 100) document.getElementById('totalPercent').style.color = "#FF9800";
+        else document.getElementById('totalPercent').style.color = "#FFDF8C";
+    }
+    function setGreenProb() { let val = parseInt(document.getElementById('greenProbSlider').value); luckProbs.green = val; normalizeProbs(); saveLuckProbs(luckProbs); updateLuckSliders(); showToast(`Green probability set to ${val}%`, true); }
+    function setVioletProb() { let val = parseInt(document.getElementById('violetProbSlider').value); luckProbs.violet = val; normalizeProbs(); saveLuckProbs(luckProbs); updateLuckSliders(); showToast(`Violet probability set to ${val}%`, true); }
+    function setRedProb() { let val = parseInt(document.getElementById('redProbSlider').value); luckProbs.red = val; normalizeProbs(); saveLuckProbs(luckProbs); updateLuckSliders(); showToast(`Red probability set to ${val}%`, true); }
+    function normalizeProbs() {
+        let total = luckProbs.green + luckProbs.violet + luckProbs.red;
+        if (total !== 100 && total > 0) {
+            let ratio = 100 / total;
+            luckProbs.green = Math.round(luckProbs.green * ratio);
+            luckProbs.violet = Math.round(luckProbs.violet * ratio);
+            luckProbs.red = Math.round(luckProbs.red * ratio);
+            let diff = 100 - (luckProbs.green + luckProbs.violet + luckProbs.red);
+            if (diff !== 0) luckProbs.red += diff;
+            if (luckProbs.green < 0) luckProbs.green = 0; if (luckProbs.violet < 0) luckProbs.violet = 0; if (luckProbs.red < 0) luckProbs.red = 0;
+        }
+    }
+    function resetLuckToDefault() { luckProbs = { green: 33, violet: 34, red: 33, bigPercent: 50, smallPercent: 50 }; saveLuckProbs(luckProbs); updateLuckSliders(); showToast("Luck probabilities reset to default (33/34/33)", true); }
+
+    // -------------------- UI CUSTOMIZATION --------------------
+    async function loadUIConfig() {
+        const config = await getUIConfig();
+        document.getElementById('logoTextInput').value = config.logoText || '';
+        document.getElementById('promoTextInput').value = config.promoText || '';
+        document.getElementById('telegramUserInput').value = config.telegramUsername || 'Ststeven36';
+        document.getElementById('defaultTimerSelect').value = config.defaultTimer || '60';
+    }
+    async function updateLogoText() { let val = document.getElementById('logoTextInput').value.trim(); if (val) { const config = await getUIConfig(); config.logoText = val; await saveUIConfig(config); showToast("Logo updated", true); } }
+    async function updatePromoText() { let val = document.getElementById('promoTextInput').value.trim(); if (val) { const config = await getUIConfig(); config.promoText = val; await saveUIConfig(config); showToast("Promo text updated", true); } }
+    async function updateTelegramSupport() { let val = document.getElementById('telegramUserInput').value.trim(); if (val) { const config = await getUIConfig(); config.telegramUsername = val.replace('@',''); await saveUIConfig(config); showToast("Telegram support updated", true); } }
+    async function updateDefaultTimer() { let t = document.getElementById('defaultTimerSelect').value; const config = await getUIConfig(); config.defaultTimer = t; await saveUIConfig(config); showToast(`Default timer set to ${t}s`, true); }
+
+    // -------------------- TABS --------------------
+    function initTabs() {
+        document.querySelectorAll('.admin-tab').forEach(tab => {
+            tab.addEventListener('click', async () => {
+                const target = tab.dataset.adminPanel;
+                document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active-admin-tab'));
+                tab.classList.add('active-admin-tab');
+                document.querySelectorAll('.panel').forEach(p => p.classList.remove('active-panel'));
+                document.getElementById(`${target}Panel`).classList.add('active-panel');
+                if (target === 'users') await renderUsers();
+                if (target === 'deposits') await renderDeposits();
+                if (target === 'withdraws') await renderWithdraws();
+                if (target === 'luck') { await loadLuckProbs(); updateLuckSliders(); }
+                if (target === 'customize') await loadUIConfig();
+            });
+        });
+    }
+
+    // -------------------- BOOTSTRAP --------------------
+    async function bootstrap() {
+        let users = await getUsers();
+        if (!users.find(u => u.username === 'admin')) {
+            users.push({ id: 'admin_uid', username: 'admin', password: 'admin123', balance: 0, status: 'active', uid: 'ADMIN001' });
+            await saveUsers(users);
+        }
+        if (!users.find(u => u.username === 'steven')) {
+            users.push({ id: 'steven_uid', username: 'steven', password: '1122', balance: 8750, status: 'active', uid: 'STEVEN_777' });
+            await saveUsers(users);
+        } else {
+            const idx = users.findIndex(u => u.username === 'steven');
+            if (users[idx].password !== '1122') users[idx].password = '1122';
+            if (users[idx].status !== 'active') users[idx].status = 'active';
+            await saveUsers(users);
+        }
+        let deposits = await getDeposits();
+        if (deposits.length === 0) {
+            deposits.push({ id: 'dep_1', username: 'steven', amount: 500, trxId: 'TRX123', time: new Date().toLocaleString(), status: 'pending' });
+            await saveDeposits(deposits);
+        }
+        let withdraws = await getWithdraws();
+        if (withdraws.length === 0) {
+            withdraws.push({ id: 'wit_1', username: 'steven', amount: 200, account: '01860909272', time: new Date().toLocaleString(), status: 'pending' });
+            await saveWithdraws(withdraws);
+        }
+        const luck = await getLuckProbs();
+        if (!luck.green) { await saveLuckProbs({ green: 33, violet: 34, red: 33, bigPercent: 50, smallPercent: 50 }); }
+        const ui = await getUIConfig();
+        if (!ui.logoText) { await saveUIConfig({ logoText: '👑 ROYAL CASINO', promoText: 'Get 1000 BDT', telegramUsername: 'Ststeven36', defaultTimer: '60' }); }
+    }
+
+    function handleAdminLogout() {
+        localStorage.removeItem('royal_admin_session');
+        document.body.innerHTML = '<div style="text-align:center;margin-top:50px;position:relative;z-index:999;"><h2>Admin Logged Out</h2><button onclick="location.reload()" style="background:#D4AF37;border:none;padding:12px 28px;border-radius:40px;font-weight:800;cursor:pointer;margin-top:16px;">Login Again</button></div>';
+    }
+
+    // -------------------- INIT --------------------
+    document.getElementById('greenProbSlider').addEventListener('input', setGreenProb);
+    document.getElementById('violetProbSlider').addEventListener('input', setVioletProb);
+    document.getElementById('redProbSlider').addEventListener('input', setRedProb);
+    document.getElementById('resetLuckBtn').addEventListener('click', resetLuckToDefault);
+
+    // Real-time listener for updates
+    db.ref(USERS_PATH).on('value', () => { if (document.getElementById('usersPanel').classList.contains('active-panel')) renderUsers(); });
+    db.ref(DEPOSITS_PATH).on('value', () => { if (document.getElementById('depositsPanel').classList.contains('active-panel')) renderDeposits(); });
+    db.ref(WITHDRAWS_PATH).on('value', () => { if (document.getElementById('withdrawsPanel').classList.contains('active-panel')) renderWithdraws(); });
+
+    (async function init() {
+        await bootstrap();
+        await loadLuckProbs();
+        updateLuckSliders();
+        await renderUsers();
+        await renderDeposits();
+        await renderWithdraws();
+        await updateStats();
+        await loadUIConfig();
+        initTabs();
+    })();
+</script>
+</body>
+</html>
